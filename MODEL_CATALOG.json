@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "id": "htdemucs_6s",
+      "description": "HTDemucs six-source ONNX conversion",
+      "original_page": "https://huggingface.co/adefossez/HTDemucs-6s",
+      "onnx_page": "https://huggingface.co/HRSadeghi/demucs-onnx",
+      "terms_page": "https://github.com/adefossez/demucs#license",
+      "artifact_revision": null,
+      "written_rights_evidence": null,
+      "graph_family": "HTDemucs six-source ONNX for demucs-onnx; other graph families untested",
+      "weights_rights": "unresolved; commercial permission not established",
+      "compatibility": "CPU runs on short clips; 11-second real listening test failed: bass absent and other stems mixed/distorted; not qualified for usable separation",
+      "audio_quality_status": "failed-on-tested-excerpt; do not present as a validated six-stem model",
+      "automatic_download": false,
+      "tested_onnx_sha256": "8bf891f10eb208f6fd945f427c8e348ddddef38069d47b8afb7d4aabc24bc15f",
+      "tested_sidecar_sha256": "c770b3a2c1583b555f6da293c753547bab5e52d3995432ea50ec72bab510bcb0"
+    }
+  ]
+}
