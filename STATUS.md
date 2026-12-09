@@ -19,6 +19,14 @@ al riferimento Python; l'utente ha però sentito il basso assente e confinato
 in `other`. SCNet da sola non è un profilo CPU5 valido. Nessun checkpoint o
 audio privato è distribuito.
 
+Una seconda prova privata ha usato finestre da 4 s e sovrapposizione 2: l'utente
+ha giudicato migliorati sia l'inizio sia il finale. Nel primo intervallo di
+2 s, il RMS del basso è passato da 0,000288 a 0,057593; `other-after-bass`
+è sceso da 0,092098 a 0,067405. Il costo è salito a 358,31 s per 11 s audio,
+con picco working set 376,6 MiB e RAM libera minima 2,52 GiB. La prova non
+qualifica un brano intero né la modalità CPU5; il profilo e l'audio usati
+restano privati e non sono nel repository.
+
 ## BS-RoFormer nel modulo 0.6.0
 
 Feature specialist-bs e CLI stem-specialist compilate in release su CPU.

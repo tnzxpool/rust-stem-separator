@@ -62,7 +62,7 @@ Per una prova breve puoi aggiungere `--seconds=10`; per ottenere WAV al posto de
 | --- | --- |
 | Specialista BS-RoFormer su CPU | Sperimentale; richiede checkpoint e profilo locali compatibili |
 | Chitarra | Un breve estratto di prova è stato giudicato utilizzabile; verificare il proprio materiale |
-| Basso | Su un estratto di prova manca all'inizio, dove resta in `other`, e presenta artefatti nel finale; non ancora pronto come traccia definitiva |
+| Basso | Su un estratto di prova, blocchi da 4 s con sovrapposizione migliorano inizio e finale rispetto a blocchi da 2 s; la prova ha richiesto quasi 6 minuti di CPU per 11 s audio, quindi non è una modalità base veloce |
 | Separazione base a cinque tracce | In sviluppo, non ancora disponibile come profilo completo |
 | Mega53 su GPU | In sviluppo, non ancora disponibile in questo modulo |
 | Ripresa di un lavoro interrotto e coda | Non ancora implementate nello specialista |
