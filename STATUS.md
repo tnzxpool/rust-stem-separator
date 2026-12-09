@@ -11,7 +11,9 @@ PyTorch hanno correlazione 0,99999997 e RMS quasi identico. Il vecchio test
 PyTorch su 11 s richiese 36,6 s di inferenza e 786 MiB di working set:
 il percorso Rust attuale riduce memoria ma e' molto piu' lento su CPU.
 I due tempi usano ingressi diversi e non costituiscono un benchmark controllato.
-La qualità d'ascolto non è ancora approvata. Il laboratorio Rust SCNet ha
+All'ascolto, il basso specialistico manca all'inizio (rimane in `other`),
+emerge nel tratto centrale e presenta artefatti nel finale: non è ancora
+approvato come traccia definitiva. Il laboratorio Rust SCNet ha
 prodotto 4 MP3 su 11 s in 11,87 s e 351 MiB, con basso numericamente identico
 al riferimento Python; l'utente ha però sentito il basso assente e confinato
 in `other`. SCNet da sola non è un profilo CPU5 valido. Nessun checkpoint o
