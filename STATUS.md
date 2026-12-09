@@ -6,6 +6,11 @@ Il lettore Rust accetta anche checkpoint PyTorch `.ckpt`/`.pth` locali, valida
 nomi e forme dei tensori e carica F16 come F32 senza Python o conversioni su
 disco. Un checkpoint basso privato è passato 699/699 tensori e ha prodotto
 due MP3 su 11 s: 201 s CPU, 318 MiB working set, RMS basso 0,0567.
+Sul medesimo ingresso e tratto attivo di 2 s, il basso Rust e il riferimento
+PyTorch hanno correlazione 0,99999997 e RMS quasi identico. Il vecchio test
+PyTorch su 11 s richiese 36,6 s di inferenza e 786 MiB di working set:
+il percorso Rust attuale riduce memoria ma e' molto piu' lento su CPU.
+I due tempi usano ingressi diversi e non costituiscono un benchmark controllato.
 La qualità d'ascolto non è ancora approvata. Il laboratorio Rust SCNet ha
 prodotto 4 MP3 su 11 s in 11,87 s e 351 MiB, con basso numericamente identico
 al riferimento Python; l'utente ha però sentito il basso assente e confinato
