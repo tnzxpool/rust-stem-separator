@@ -241,7 +241,7 @@ fn named_or_index(stems: &[(String, AudioBuffer)], name: &str, idx: usize) -> Au
 }
 
 impl Separator {
-    /// Load a local checkpoint (`safetensors`) and its YAML profile.
+    /// Load a local checkpoint (`safetensors` or PyTorch `.ckpt`/`.pth`) and its YAML profile.
     pub fn load(assets: &LocalSeparationAssets, device: DeviceChoice) -> Result<Self, Error> {        assets.validate()?;
         let cfg = SeparatorConfig::from_yaml_file(&assets.config)?;
         cfg.validate()?;
@@ -262,7 +262,10 @@ impl Separator {
             .checkpoint
             .to_str()
             .ok_or_else(|| Error::Audio(AudioError::Io("checkpoint path is not UTF-8".into())))?;
-        let vb = if cfg.cast_checkpoint_to_f32 {
+        let is_pth = matches!(Path::new(path).extension().and_then(|v| v.to_str()), Some("ckpt" | "pth"));
+        let vb = if is_pth {
+            VarBuilder::from_pth(path, DType::F32, &dev).map_err(Error::Candle)?
+        } else if cfg.cast_checkpoint_to_f32 {
             let tensors = candle_core::safetensors::load(path, &dev).map_err(Error::Candle)?;
             let tensors = tensors
                 .into_iter()
@@ -666,6 +669,31 @@ fn strict_check(model_path: &str, cfg: &SeparatorConfig, dev: &Device) -> Result
 
     let expected = expected_key_shapes(cfg);
     let expected_names: HashSet<String> = expected.iter().map(|(n, _)| n.clone()).collect();
+
+    if matches!(Path::new(model_path).extension().and_then(|v| v.to_str()), Some("ckpt" | "pth")) {
+        let pth = candle_core::pickle::PthTensors::new(model_path, None).map_err(Error::Candle)?;
+        let infos = pth.tensor_infos();
+        let actual_names: HashSet<String> = infos.keys().cloned().collect();
+        let mut missing: Vec<String> = expected_names.difference(&actual_names).cloned().collect();
+        let mut extra: Vec<String> = actual_names.difference(&expected_names).cloned().collect();
+        missing.sort();
+        extra.sort();
+        if !missing.is_empty() || !extra.is_empty() {
+            return Err(Error::Audio(AudioError::UnsupportedFormat(format!(
+                "checkpoint key mismatch: missing {:?}, extra {:?}", missing, extra
+            ))));
+        }
+        let shape_errors: Vec<String> = expected.iter().filter_map(|(name, shape)| {
+            let actual = infos.get(name)?.layout.dims();
+            (actual != shape.as_slice()).then(|| format!("{name}: file {actual:?} vs expected {shape:?}"))
+        }).collect();
+        if !shape_errors.is_empty() {
+            return Err(Error::Audio(AudioError::UnsupportedFormat(format!(
+                "checkpoint shape mismatch: {shape_errors:?}"
+            ))));
+        }
+        return Ok(());
+    }
 
     let ms = unsafe { candle_core::safetensors::MmapedSafetensors::multi(&[model_path]) }
         .map_err(Error::Candle)?;

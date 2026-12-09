@@ -1536,7 +1536,7 @@ dependencies = [
 
 [[package]]
 name = "rust-stem-separator"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "candle-roformer",
  "demucs-onnx",

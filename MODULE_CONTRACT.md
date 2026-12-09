@@ -18,7 +18,12 @@ before offering a run button:
 | `cpu-five` | vocals, drums, bass, guitar, other | Candidate SCNet plus guitar extraction. Rust execution, whole-song quality and total app budget of 8 GiB remain unverified. |
 | `gpu-mega53` | 53 named stems | Full Mega53 was tried separately on Kaggle. Rust/GPU engine and local resource envelope have not been implemented or measured. Author recommends at least 16 GiB VRAM. |
 | `legacy-six-diagnostic` | six Demucs stems plus optional mix copy | Existing local CLI runs on CPU, but the musical result failed listening and is not a production profile. |
-| `cpu-bs-specialist` (feature `specialist-bs`) | selected stem and residual | Experimental CPU CLI runs with a compatible local BS-RoFormer checkpoint. Guitar passed a short listening gate; other checkpoints and whole-song quality remain unverified. |
+| `cpu-bs-specialist` (feature `specialist-bs`) | selected stem and residual | Experimental CPU CLI runs with a compatible local BS-RoFormer safetensors or PyTorch `.ckpt`/`.pth` checkpoint. Guitar passed a short listening gate; bass ran on 11 seconds but listening approval and whole-song quality remain open. |
+
+The Rust SCNet probe reproduced the Python reference numerically on 11 seconds,
+but listening found its bass stem empty and bass material in `other`. CPU5
+therefore remains unavailable pending a verified bass specialist and full
+composition.
 
 The full Mega53 checkpoint and the smaller Mega53 guitar/bass specialist
 checkpoints are different artifacts. Profile names are stable identifiers,

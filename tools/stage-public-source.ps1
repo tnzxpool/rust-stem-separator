@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path.TrimEnd('\', '/')
 $project = (Resolve-Path -LiteralPath (Split-Path -Parent $source)).Path.TrimEnd('\', '/')
 if (-not $Destination) {
-    $Destination = Join-Path $project 'releases/rust-stem-separator-source-0.6.0'
+    $Destination = Join-Path $project 'releases/rust-stem-separator-source-0.6.1'
 }
 $destinationFull = [IO.Path]::GetFullPath($Destination)
 if (-not $destinationFull.StartsWith($project + '\', [StringComparison]::OrdinalIgnoreCase)) {

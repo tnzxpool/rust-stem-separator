@@ -3,7 +3,8 @@
 ## Specialista BS-RoFormer sperimentale
 
 La feature `specialist-bs` include un motore Rust CPU per checkpoint locali
-BS-RoFormer compatibili. Il comando `stem-specialist` riceve audio locale,
+BS-RoFormer compatibili, in formato safetensors oppure PyTorch `.ckpt`/`.pth`.
+Il comando `stem-specialist` riceve audio locale,
 checkpoint, profilo YAML, una nuova directory di uscita e uno stem ID. Produce
 due MP3 diretti a 320 kb/s e `receipt.json` con gli hash SHA-256; `--wav` e'
 una scelta esplicita. Accetta anche MP3 in ingresso senza Python. Il checkpoint
@@ -12,9 +13,16 @@ ma il profilo CPU a cinque tracce e l'integrazione VF restano da completare.
 
 ```powershell
 cargo build --locked --offline --release --features specialist-bs --bin stem-specialist
-stem-specialist <input.mp3> <model.safetensors> <profile.yaml> <new-output-dir> guitar
+stem-specialist <input.mp3> <model.safetensors|model.ckpt> <profile.yaml> <new-output-dir> guitar
 cargo test --locked --offline --release --features specialist-bs --test mp3_codec --test specialist_cli
 ```
+
+Il lettore `.ckpt` controlla nomi e forme dei tensori prima di caricare il
+modello e converte i valori float16 in memoria, senza Python né file di pesi
+derivati. Un test privato di basso su 11 s ha prodotto due MP3 in 201 s su CPU
+con picco working set 318 MiB; la qualità resta in verifica d'ascolto. Il
+motore SCNet a quattro tracce è ancora in laboratorio e ha lasciato il basso
+nella traccia `other` sul campione ascoltato: CPU5 non è pronta.
 
 Il sorgente pubblico non include modelli o audio. I termini del modello vanno
 verificati prima dell'uso o del download. Vedere `THIRD_PARTY.md`.

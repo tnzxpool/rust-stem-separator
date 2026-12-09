@@ -1,5 +1,17 @@
 # Stato verificato - 9 dicembre 2026
 
+## BS-RoFormer nel modulo 0.6.1
+
+Il lettore Rust accetta anche checkpoint PyTorch `.ckpt`/`.pth` locali, valida
+nomi e forme dei tensori e carica F16 come F32 senza Python o conversioni su
+disco. Un checkpoint basso privato è passato 699/699 tensori e ha prodotto
+due MP3 su 11 s: 201 s CPU, 318 MiB working set, RMS basso 0,0567.
+La qualità d'ascolto non è ancora approvata. Il laboratorio Rust SCNet ha
+prodotto 4 MP3 su 11 s in 11,87 s e 351 MiB, con basso numericamente identico
+al riferimento Python; l'utente ha però sentito il basso assente e confinato
+in `other`. SCNet da sola non è un profilo CPU5 valido. Nessun checkpoint o
+audio privato è distribuito.
+
 ## BS-RoFormer nel modulo 0.6.0
 
 Feature specialist-bs e CLI stem-specialist compilate in release su CPU.
