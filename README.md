@@ -1,87 +1,47 @@
-# StemBatch — Rust Stem Separator
+# Rust Stem Separator
 
-StemBatch è un modulo sperimentale open source per separare una traccia musicale in più parti, dette *stem*. È pensato per essere usato da altre applicazioni, tra cui VoiceFollowing, oppure dalla riga di comando.
+**Extract an instrument from a recording and listen to what remains.** Give the specialist a guitar part buried in a band mix. It writes one file for the estimated guitar and another for the rest. Compare both before using either in a rehearsal or lesson.
 
-Il progetto lavora su file audio locali. Il suo obiettivo è rendere disponibili strumenti di separazione senza richiedere Python nell'esecuzione delle funzioni Rust implementate.
+![From a mixed recording to a backing vocal through a dedicated specialist](docs/choir.svg)
 
-> **Stato del progetto:** la versione 0.6.1 offre uno specialista CPU sperimentale per modelli BS-RoFormer compatibili. La qualità dipende dal modello e dal brano: ascolta sempre il risultato. La separazione completa a cinque tracce e Mega53 su GPU sono ancora in sviluppo.
+This is the audio worker used by **StemBatch**. In [VoiceFollowing](https://github.com/tnzxpool/VoiceFollowing-Testers), the musician chooses a source and a target. StemBatch plans the job. A worker in this repository performs the separation locally. You can also call the worker directly from your own software.
 
-## Cosa può fare
+## What to build
 
-- Separare una traccia richiesta, per esempio **chitarra** o **basso**, dal resto dell'audio usando un checkpoint compatibile scelto dall'utente.
-- Leggere MP3 e produrre due MP3 a 320 kbit/s: lo strumento richiesto e il resto della traccia. WAV è disponibile su richiesta.
-- Usare modelli locali nei formati `safetensors`, `.ckpt` e `.pth`, senza Python durante l'esecuzione dello specialista.
-- Creare una ricevuta JSON con gli identificativi e gli hash SHA-256 dei file usati e prodotti, utile a un'applicazione che deve gestire i risultati.
+| Program | Use it for | Cargo feature |
+| --- | --- | --- |
+| `stem-module` | Inspect available and planned capabilities as JSON | Default |
+| `stem-specialist` | Estimate one target and its residual on CPU with a compatible BS-RoFormer model | `specialist-bs` |
+| `stems-rs` | Run the six-part Demucs ONNX path with its matching runtime | `legacy-demucs` |
+| `stem-lyrics` | Optional speech and lyric processing | `lyrics-whisper` |
 
-Uno specialista lavora sulla traccia che gli viene fornita: per esempio, può cercare la chitarra in una traccia che contiene più strumenti. Il nome scelto per l'uscita non garantisce che il modello separi perfettamente quello strumento. Gli strumenti sovrapposti possono restare udibili o andare persi.
+A single specialist needs a matching checkpoint and configuration. Changing the output name does not retrain the model. The five-track pipeline combines several workers in StemBatch. This repository does not run the entire 53-instrument set on a GPU.
 
-## Cosa serve
+## Start with ten seconds
 
-- Una toolchain [Rust](https://www.rust-lang.org/tools/install) per compilare il progetto.
-- Un file audio locale, un **checkpoint BS-RoFormer compatibile** e il suo profilo YAML corrispondente.
-- CPU e memoria sufficienti: i tempi dipendono dal modello e dal computer; una separazione può richiedere diversi minuti.
+Install [Rust](https://rustup.rs/) and open the project directory. Inspect capabilities and compile the specialist.
 
-**Modelli, brani e checkpoint non sono inclusi e non vengono scaricati automaticamente.** Controlla provenienza e condizioni d'uso del modello prima di scaricarlo o usarlo: la licenza del codice di questo progetto non concede automaticamente diritti sui pesi.
-
-## Inizia
-
-Clona il repository ed entra nella cartella:
-
-```bash
-git clone https://github.com/tnzxpool/rust-stem-separator.git
-cd rust-stem-separator
-```
-
-Compila lo specialista opzionale:
-
-```bash
+```sh
+cargo run --locked --bin stem-module -- profiles
 cargo build --locked --release --features specialist-bs --bin stem-specialist
 ```
 
-Esegui una separazione, sostituendo i percorsi con i tuoi file:
+Use an authorized local recording, an appropriate checkpoint and its matching YAML profile. Choose a new output directory.
 
-```bash
-cargo run --locked --release --features specialist-bs --bin stem-specialist -- \
-  brano.mp3 modello.safetensors profilo.yaml risultati-chitarra guitar
+```sh
+cargo run --locked --release --features specialist-bs --bin stem-specialist -- song.mp3 guitar.safetensors guitar.yaml output-guitar guitar --seconds=10
 ```
 
-La cartella di uscita **non deve esistere già**. Al termine contiene:
-
-```text
-risultati-chitarra/
-├── guitar.mp3               # traccia richiesta
-├── other-after-guitar.mp3   # resto della traccia
-└── receipt.json             # informazioni e hash dei file
-```
-
-Per una prova breve puoi aggiungere `--seconds=10`; per ottenere WAV al posto degli MP3 aggiungi `--wav`. Queste opzioni seguono l'identificatore dello stem. Un checkpoint basso compatibile richiede il suo profilo e un identificatore coerente, ad esempio `bass`.
-
-## Funzioni e limiti attuali
-
-| Funzione | Stato |
+| File | What to listen for |
 | --- | --- |
-| Specialista BS-RoFormer su CPU | Sperimentale; richiede checkpoint e profilo locali compatibili |
-| Chitarra | Un breve estratto di prova è stato giudicato utilizzabile; verificare il proprio materiale |
-| Basso | Su un estratto di prova, blocchi da 4 s con sovrapposizione migliorano inizio e finale rispetto a blocchi da 2 s; la prova ha richiesto quasi 6 minuti di CPU per 11 s audio, quindi non è una modalità base veloce |
-| Separazione base a cinque tracce | In sviluppo, non ancora disponibile come profilo completo |
-| Mega53 su GPU | In sviluppo, non ancora disponibile in questo modulo |
-| Ripresa di un lavoro interrotto e coda | Non ancora implementate nello specialista |
-| Integrazione completa con VoiceFollowing | In sviluppo |
+| `guitar.mp3` | Pick attacks, sustained notes and bleed from other instruments |
+| `other-after-guitar.mp3` | Notes that leaked through or unrelated sounds removed with the guitar |
+| `receipt.json` | Machine-readable settings, file details and SHA-256 fingerprints |
 
-Il vecchio separatore a sei tracce basato su Demucs/ONNX è mantenuto per diagnostica con la feature `legacy-demucs`. Non è il percorso consigliato per la qualità audio: una prova di ascolto ne ha mostrato i limiti. Le sue dipendenze e condizioni sono documentate separatamente.
+The default output is 320 kbps MP3. Append `--wav` for WAV. The specialist supports compatible `.safetensors`, `.ckpt` and `.pth` files. Use trusted sources only. CPU processing can take longer than the excerpt. For a full track, omit `--seconds=10`.
 
-## Per chi integra il modulo
+## Integration and distribution
 
-La build predefinita espone `stem-module profiles`, un elenco leggibile dalle applicazioni che distingue i profili eseguibili da quelli ancora in sviluppo:
+[Module contract](MODULE_CONTRACT.md) · [Capabilities and limits](STATUS.md) · [Model acquisition](MODEL_ACQUISITION.md) · [Third-party notices](THIRD_PARTY.md)
 
-```bash
-cargo run --locked --bin stem-module -- profiles
-```
-
-Per includere lo specialista nel catalogo usa la feature `specialist-bs` anche in questo comando. Il formato delle richieste e delle ricevute previste è descritto in [MODULE_CONTRACT.md](MODULE_CONTRACT.md). La CLI specialistica attuale non fornisce ancora una coda generale o la ripresa automatica dei lavori.
-
-## Licenze e riconoscimenti
-
-Il codice del progetto è distribuito con [licenza MIT](LICENSE). Lo specialista utilizza componenti open source, tra cui [candle-roformer](https://github.com/AlexeyShirshov/candle-roformer) e `rusty_mp3`; la documentazione delle dipendenze e delle loro licenze è in [THIRD_PARTY.md](THIRD_PARTY.md).
-
-I diritti sui singoli modelli, pesi e brani sono distinti dalla licenza del codice. Consulta anche [MODEL_ACQUISITION.md](MODEL_ACQUISITION.md) prima di distribuire o utilizzare un modello.
+The project code uses the [MIT license](LICENSE). No trained weights, music or third-party executables are included. Check the original terms for each model before using or redistributing it. The standalone specialist has no job queue or automatic resume.
