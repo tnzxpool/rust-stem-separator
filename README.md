@@ -4,7 +4,7 @@
 
 ![From a mixed recording to a backing vocal through a dedicated specialist](docs/choir.svg)
 
-This is the audio worker used by **StemBatch**. In [VoiceFollowing](https://github.com/tnzxpool/VoiceFollowing-Testers), the musician chooses a source and a target. StemBatch plans the job. A worker in this repository performs the separation locally. You can also call the worker directly from your own software.
+This is the audio worker used by the [StemBatch Rust library](https://github.com/tnzxpool/StemBatch). In [VoiceFollowing](https://github.com/tnzxpool/VoiceFollowing-Releases), the musician chooses a source and a target. StemBatch plans the job. A worker in this repository performs the separation locally. You can also call the worker directly from your own software.
 
 ## What to build
 
