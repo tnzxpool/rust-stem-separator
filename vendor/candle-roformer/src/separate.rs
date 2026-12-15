@@ -331,6 +331,19 @@ where
     let mut out_accs: Vec<Vec<f32>> = (0..num_stems).map(|_| vec![0f32; channels * n]).collect();
     let mut weight_acc = vec![0f32; n];
     let starts = chunk_starts(n, chunk, step);
+    // The Studio parent captures stderr. Keep the receipt on stdout unchanged.
+    let vf_timer = std::env::var_os("VF_STUDIO_PROGRESS").map(|_| std::time::Instant::now());
+    let passes=std::env::var("VF_STUDIO_PASSES").ok().filter(|n|n=="2").map_or(1, |_|2);
+    static PASS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    static BEGIN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let pass=if vf_timer.is_some() && passes==2 {PASS.fetch_add(1,std::sync::atomic::Ordering::Relaxed)%2} else {0};
+    let report = |done: usize| {
+        if let Some(clock) = vf_timer {
+            eprintln!(r#"VF_PROGRESS {{"done":{},"total":{},"elapsed":{:.3}}}"#,
+                      pass*starts.len()+done, passes*starts.len(), BEGIN.get_or_init(||clock).elapsed().as_secs_f64());
+        }
+    };
+    report(0);
 
     let mut fade_w = vec![1f32; chunk];
     for (t, w) in fade_w.iter_mut().enumerate() {
@@ -389,6 +402,7 @@ where
             }
         }
         ci += actual;
+        report(ci);
     }
 
     for s in 0..num_stems {

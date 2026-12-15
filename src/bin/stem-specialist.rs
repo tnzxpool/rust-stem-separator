@@ -107,6 +107,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         audio.planar = cropped;
     }
     let source_frames = audio.planar.len() / audio.channels as usize;
+    let cfg=separator.inference_config();
+    if std::env::var_os("VF_STUDIO_PROGRESS").is_some() {
+        let passes=if cfg.normalization==0.0 && cfg.amplification==0.0 { "1" } else { "2" };
+        std::env::set_var("VF_STUDIO_PASSES",passes);
+    }
     let result = separator.separate(&audio)?;
     let residual_id = format!("other-after-{stem_id}");
     fs::create_dir(output_dir)?;

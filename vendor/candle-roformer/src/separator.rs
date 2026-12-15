@@ -458,17 +458,23 @@ impl Separator {
         let mut raw_model_vocals: Vec<f32> = Vec::new();
         let mut raw_vocals_input: Vec<f32> = vec![0f32; channels * n];
         if residual_mode {
-            let mut cfg_raw = self.inference.clone();
-            cfg_raw.normalization = 0.0;
-            cfg_raw.amplification = 0.0;
-            if let Ok(outs) = separate::separate_all_with_config(
-                self.model.as_ref(),
-                &processed_model_input,
-                model_channels,
-                &cfg_raw,
-            ) {
-                if let Some(first) = outs.into_iter().next() {
-                    raw_model_vocals = first;
+            // The common Studio profiles apply no gain or normalization.
+            // Reuse the same model-rate samples, before any downmix/resampling.
+            if self.inference.normalization == 0.0 && self.inference.amplification == 0.0 {
+                raw_model_vocals = stem_outputs.first().cloned().unwrap_or_default();
+            } else {
+                let mut cfg_raw = self.inference.clone();
+                cfg_raw.normalization = 0.0;
+                cfg_raw.amplification = 0.0;
+                if let Ok(outs) = separate::separate_all_with_config(
+                    self.model.as_ref(),
+                    &processed_model_input,
+                    model_channels,
+                    &cfg_raw,
+                ) {
+                    if let Some(first) = outs.into_iter().next() {
+                        raw_model_vocals = first;
+                    }
                 }
             }
             if !raw_model_vocals.is_empty() {
