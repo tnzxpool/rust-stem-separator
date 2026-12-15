@@ -6,7 +6,7 @@ def fetch(url,sha,target):
     subprocess.run(['curl','-fsSL','--max-time','130','--retry','2','-o',target,url],check=True)
     assert hashlib.sha256(target.read_bytes()).hexdigest()==sha
 
-servers={'x86_64': {'url': 'https://htnzlab.it/prodotti/voicefollowing/mac-43ec936e7ea654304c64b7c641c179ad.gz', 'sha': '43ec936e7ea654304c64b7c641c179add54b4a395d6cf4dde025e0973eb7fbb5', 'gzip': '58f894884badb9ff5fcd449c0ee1785aa078e5c3cf8ddde1289ab1e215e18859'}, 'aarch64': {'url': 'https://htnzlab.it/prodotti/voicefollowing/mac-72e58293df082b639a2101ff1a712a2b.gz', 'sha': '72e58293df082b639a2101ff1a712a2bff0a39a1a1cfae45fcd808936e300be3', 'gzip': '2b19bc8495c153b08a4300729d402d56c7523a70110b8a9a0124a9daa601a3a6'}}
+servers={'x86_64': {'url': 'https://htnzlab.it/prodotti/voicefollowing/mac-8bc7f54d05b241c4006776dcf14cfe50.gz', 'sha': '8bc7f54d05b241c4006776dcf14cfe5091d365587ea871a71a0185939608aef9', 'gzip': '3ba0ff492d3fa10f066f95ff597778566253c7b75e68cb0604db35f738752ee2'}, 'aarch64': {'url': 'https://htnzlab.it/prodotti/voicefollowing/mac-72e58293df082b639a2101ff1a712a2b.gz', 'sha': '72e58293df082b639a2101ff1a712a2bff0a39a1a1cfae45fcd808936e300be3', 'gzip': '2b19bc8495c153b08a4300729d402d56c7523a70110b8a9a0124a9daa601a3a6'}}
 arch=platform.machine()
 item=servers[{'arm64':'aarch64','x86_64':'x86_64'}[arch]]
 with tempfile.TemporaryDirectory() as tmp:
@@ -55,4 +55,9 @@ with tempfile.TemporaryDirectory() as tmp:
     probe=subprocess.run([voice/'vf-voice-stream',voice/'libvosk.dylib',voice/'model/vosk-model-small-en-us-0.15'],input=data,capture_output=True,timeout=22)
     print("SYNTHETIC_PROBE",probe.returncode,probe.stdout[:200],probe.stderr[:400])
     test_studio_voice.main(app,root)
+    out=Path('signed')
+    out.mkdir()
+    for binary in (app/'vf-server-rs',voice/'vf-voice-stream',voice/'libvosk.dylib'):
+        shutil.copy(binary,out/binary.name)
+        print('SIGNED',binary.name,hashlib.sha256(binary.read_bytes()).hexdigest())
     print('PASS native',arch)
