@@ -1,0 +1,58 @@
+name: Test macOS update
+on:
+  push:
+    branches: [build/check-macos-rc3-r2]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'tnzxpool/rust-stem-separator' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            cpu: x86_64
+            arch: Intel
+            id: '16858662819'
+            checksum: 'e426679cfe27f78d8ba1de31c884f0e2c5cfc7d14e40b2ba0170953560c611fe'
+          - os: macos-15
+            cpu: arm64
+            arch: Silicon
+            id: '16859925419'
+            checksum: '09d68cc221049edf615b33779fcc6f6774c38e22a84f6c5adb7b30dc5bdb0fdf'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      ARCH: ${{ matrix.arch }}
+      ARTIFACT_SHA: ${{ matrix.checksum }}
+      PYTHONUNBUFFERED: 1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Fetch signed helper
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CPU: ${{ matrix.cpu }}
+          ID: ${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$CPU"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" >specialist.zip
+          echo "$ARTIFACT_SHA  specialist.zip" | shasum -a 256 -c -
+      - name: Set up browser checks
+        run: |
+          if [[ -d "/Applications/Google Chrome.app" ]]; then
+            npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1
+          fi
+      - name: Test release archive with synthetic audio
+        run: python3 tools/test-macos-update.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mac-${{ matrix.arch }}
+          path: VoiceFollowing-1.1.0-RC3-macOS-${{ matrix.arch }}-r2.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error

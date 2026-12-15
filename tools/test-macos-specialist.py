@@ -23,7 +23,7 @@ arch = os.environ["ARCH"]
 name = f"VoiceFollowing-1.1.0-RC3-macOS-{arch}"
 base = "https://github.com/tnzxpool/VoiceFollowing-Releases/releases/download/v1.1.0-rc3-r1/"
 with tempfile.TemporaryDirectory() as tmp:
-    work = Path(tmp)
+    work = Path(tmp).resolve()
     archive = work / "host.zip"
     run("curl", "-fsSL", "--retry", "2", "-o", archive, base + name + ".zip")
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == checksums[arch]
