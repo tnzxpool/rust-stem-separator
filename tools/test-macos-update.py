@@ -46,6 +46,15 @@ def package(work, arch):
             entry = tg.getmember("stem-specialist")
             assert entry.isfile() and entry.size < 50_000_000
             binary = tg.extractfile(entry).read()
+    host_hash = {"Intel": "f68c374ff90a23ea906f3a3b1a900b44d408181ea8e9dab2a3f4429844966d65", "Silicon": "086431b267bc387d1f2628a925e2802a95618aaf487a428bb561dacd333bcb22"}[arch]
+    compiled = work / "vf-server-rs"
+    get("https://htnzlab.it/prodotti/voicefollowing/mac-" + host_hash[:32] + ".gz", compiled)
+    compiled.write_bytes(gzip.decompress(compiled.read_bytes()))
+    assert digest(compiled) == host_hash
+    compiled.chmod(0o755)
+    call("codesign", "--force", "--sign", "-", compiled)
+    call("codesign", "--verify", "--strict", compiled)
+    print("SERVER",digest(compiled),flush=True)
     new_name = name + "-r2"
     output = Path(new_name + ".zip")
     tool = "Programma/StemBatch/.tools/stem-specialist"
@@ -54,6 +63,8 @@ def package(work, arch):
             assert record.filename.startswith(name + "/")
             key = record.filename[len(name) + 1:]
             data = src.read(record)
+            if key == "Programma/vf-server-rs":
+                data = compiled.read_bytes()
             if key == tool:
                 assert data != binary
                 data = binary
@@ -63,7 +74,8 @@ def package(work, arch):
 Apri VoiceFollowing.command. I componenti hanno firma locale e non sono notarizzati.
 Per una prova apri Scalette, scegli Apri .vfset in LIVE e seleziona Quattro-accordi.vfset.
 Il nuovo separatore evita un secondo calcolo quando il modello usa lo stesso segnale.
-Il server Mac mostra il tempo trascorso. Non indica il numero di blocchi completati.
+Il server aggiornato controlla lo spazio disponibile sul Mac per i modelli.
+Quando lo specialista elabora più blocchi, dopo il secondo compare la stima del tempo residuo.
 Tieni aperta la pagina durante il lavoro. Le nuove tracce entrano nel mixer a volume zero.
 Per risultati misti o sostituzioni conferma le tracce da conservare.
 Whisper Base e il riconoscimento CREMA non sono inclusi nella versione Mac.
@@ -157,13 +169,17 @@ def exercise(root):
         job = request(route, dict(songId=sid, sourceRole="other", targetRole="strings",
                                   modelId="studio-strings", autoAdd=True))
         route += "/" + job["id"]
+        seen_progress = False
         for i in range(210):
             time.sleep(2)
             job = request(route)
+            if job.get("blocks") and not seen_progress:
+                print("BLOCKS", job["blocks"])
+                seen_progress = True
             if job["status"] not in ("queued", "running"):
                 break
-        assert job["status"] == "ready", (job["status"], job.get("error"))
-        with urllib.request.urlopen(base + "api/" + route + "/audio/strings", timeout=10) as response:
+        assert job["status"] == "accepted", (job["status"], job.get("error"))
+        with urllib.request.urlopen(base + "media/" + sid + "/strings", timeout=10) as response:
             preview = response.read()
         assert len(preview) > 10000
         out = root / "preview.mp3"
@@ -172,10 +188,11 @@ def exercise(root):
             return len(call(tools / "ffmpeg", "-v", "error", "-i", file, "-ar", "44100", "-ac", "2", "-f", "s16le", "-")) // 4
         sizes = frames(track), frames(out)
         assert abs(sizes[0] - sizes[1]) <= 1152, sizes
-        assert request(route + "/accept", {"roles": ["strings"]})["status"] == "accepted"
+        assert job["addedRoles"] == ["strings"]
         assert digest(track) == original
         song = next(s for s in request("state")["library"] if s["id"] == sid)
         assert {t["id"] for t in song["tracks"]} >= {"strings", "other"}
+        assert next(t for t in song["tracks"] if t["id"] == "strings")["defaultGain"] == 0
         print("PASS strings extraction, preview and save", sizes, flush=True)
     finally:
         server.terminate()
