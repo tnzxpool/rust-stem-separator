@@ -45,5 +45,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 dest=app/name.split('/Programma/')[1]
                 dest.parent.mkdir(parents=True,exist_ok=True)
                 dest.write_bytes(z.read(name))
+    import ctypes,struct,json
+    lib=ctypes.CDLL(str(voice/'libvosk.dylib'))
+    for k in ('model_new','recognizer_new_grm','recognizer_accept_waveform','recognizer_result','recognizer_partial_result','set_log_level','recognizer_free','model_free'):
+        print(k,bool(getattr(lib,'vosk_'+k,None)))
+    def pkt(b):return struct.pack('<I',len(b))+b
+    text=test_studio_voice.SONGS['en-us']
+    data=pkt(text.encode())+pkt(json.dumps(text.splitlines()+["[unk]"]).encode())+bytes(4)+pkt(bytes(3200))
+    probe=subprocess.run([voice/'vf-voice-stream',voice/'libvosk.dylib',voice/'model/vosk-model-small-en-us-0.15'],input=data,capture_output=True,timeout=22)
+    print("SYNTHETIC_PROBE",probe.returncode,probe.stdout[:200],probe.stderr[:400])
     test_studio_voice.main(app,root)
     print('PASS native',arch)
