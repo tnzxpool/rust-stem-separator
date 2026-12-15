@@ -30,66 +30,66 @@ def get(url, dest):
 
 
 def package(work, arch):
-    name = f"VoiceFollowing-1.1.0-RC3-macOS-{arch}"
-    url = "https://github.com/tnzxpool/VoiceFollowing-Releases/releases/download/v1.1.0-rc3-r1/"
+    name = f"VoiceFollowing-1.1.0-RC3-macOS-{arch}-r2"
+    url = "https://github.com/tnzxpool/VoiceFollowing-Releases/releases/download/v1.1.0-rc3-r2/"
     host = work / "host.zip"
     get(url + name + ".zip", host)
     expected = {
-        "Intel": "f183d59e7c8edc9235189cc0ac3517371c80a97a7fa2edc080b4c61e8256a3a1",
-        "Silicon": "c3da4ee5eebd0200a9432523bb8ea6d0fec5e35150f846ff06b7543cb274145a",
+        "Intel": "213b89d02c6c6bb55f538f457202d3808e09fb28919e50ea729cba958ebf233c",
+        "Silicon": "0cae4b8adf2f5c0482da3915410f889c235140c978276410ea2aceb3a684a289",
     }
     assert digest(host) == expected[arch]
-    source = Path("specialist.zip")
-    assert digest(source) == os.environ["ARTIFACT_SHA"]
-    with zipfile.ZipFile(source) as wrapper:
-        with tarfile.open(fileobj=wrapper.open(f"specialist-{arch}.tar.gz"), mode="r:gz") as tg:
-            entry = tg.getmember("stem-specialist")
-            assert entry.isfile() and entry.size < 50_000_000
-            binary = tg.extractfile(entry).read()
-    host_hash = {"Intel": "f68c374ff90a23ea906f3a3b1a900b44d408181ea8e9dab2a3f4429844966d65", "Silicon": "086431b267bc387d1f2628a925e2802a95618aaf487a428bb561dacd333bcb22"}[arch]
-    compiled = work / "vf-server-rs"
-    get("https://htnzlab.it/prodotti/voicefollowing/mac-" + host_hash[:32] + ".gz", compiled)
-    compiled.write_bytes(gzip.decompress(compiled.read_bytes()))
-    assert digest(compiled) == host_hash
-    compiled.chmod(0o755)
-    call("codesign", "--force", "--sign", "-", compiled)
-    call("codesign", "--verify", "--strict", compiled)
-    print("SERVER",digest(compiled),flush=True)
-    new_name = name + "-r2"
-    output = Path(new_name + ".zip")
-    tool = "Programma/StemBatch/.tools/stem-specialist"
-    with zipfile.ZipFile(host) as src, zipfile.ZipFile(output, "x") as dst:
+    host_hash = {"Intel": "03c7e96c43bab448b7af0a678fe9486324bdc0bd9926c392b2298996534757f1", "Silicon": "d1277ee4c683433c188664f6d48fc8e010f3a3e8a045733f912c06e546769705"}[arch]
+    bundle = work / "update.zip"
+    get("https://htnzlab.it/prodotti/voicefollowing/mac-" + host_hash[:32] + ".gz", bundle)
+    bundle.write_bytes(gzip.decompress(bundle.read_bytes()))
+    assert digest(bundle) == host_hash
+    prefix = "Programma/StemBatch/.tools/"
+    with zipfile.ZipFile(bundle) as update:
+        assert set(update.namelist()) == {"vf-server-rs","vf-lyrics-base","vf-crema","app.js","Manuale.html"}
+        files = {"Manuale.html":update.read("Manuale.html"),"Programma/ui/app.js":update.read("app.js")}
+        for key in ["vf-server-rs","vf-lyrics-base","vf-crema","whisper-cli"]:
+            binary = work / key
+            binary.write_bytes(Path("whisper.cpp/build/bin/whisper-cli").read_bytes() if key=="whisper-cli" else update.read(key))
+            binary.chmod(0o755)
+            call("codesign","--force","--sign","-",binary)
+            call("codesign","--verify","--strict",binary)
+            call("lipo",binary,"-verify_arch",platform.machine())
+            rel = {"vf-server-rs":"Programma/vf-server-rs","vf-crema":prefix+"crema/vf-crema"}.get(key,prefix+key)
+            print("BINARY",key,digest(binary),flush=True)
+            files[rel]=binary.read_bytes()
+    files[prefix+"whisper-LICENSE.txt"]=Path("whisper.cpp/LICENSE").read_bytes()
+    linux=work/"linux.tar.gz"
+    get(url+"VoiceFollowing-1.1.0-RC3-Linux-x86_64-r2.tar.gz",linux)
+    assert digest(linux)=="186e7890ed5b33ecb5b1974fe85c0486dc63ac2cf87b3003d755381aef3c70bc"
+    with tarfile.open(linux) as tg:
+        for entry in ("crema_chords.onnx","LICENSE","NOTICE.md","CREMA.md"):
+            key=prefix+"crema/"+entry
+            files[key]=tg.extractfile("VoiceFollowing-1.1.0-RC3-Linux-x86_64-r2/"+key).read()
+    new_name=name[:-1]+"3"
+    output=Path(new_name+".zip")
+    with zipfile.ZipFile(host) as src,zipfile.ZipFile(output,"x") as dst:
         for record in src.infolist():
-            assert record.filename.startswith(name + "/")
-            key = record.filename[len(name) + 1:]
-            data = src.read(record)
-            if key == "Programma/vf-server-rs":
-                data = compiled.read_bytes()
-            if key == tool:
-                assert data != binary
-                data = binary
-            if key == "STUDIO.txt":
-                intro = """VoiceFollowing 1.1.0 RC3 · revisione 2 per Mac
-
-Apri VoiceFollowing.command. I componenti hanno firma locale e non sono notarizzati.
-Per una prova apri Scalette, scegli Apri .vfset in LIVE e seleziona Quattro-accordi.vfset.
-Il nuovo separatore evita un secondo calcolo quando il modello usa lo stesso segnale.
-Il server aggiornato controlla lo spazio disponibile sul Mac per i modelli.
-Quando lo specialista elabora più blocchi, dopo il secondo compare la stima del tempo residuo.
-Tieni aperta la pagina durante il lavoro. Le nuove tracce entrano nel mixer a volume zero.
-Per risultati misti o sostituzioni conferma le tracce da conservare.
-Whisper Base e il riconoscimento CREMA non sono inclusi nella versione Mac.
-"""
-                text = data.decode("utf-8").split("\n\n", 1)[1]
-                data = (intro + "\n" + text.replace("Su macOS 13 o", "Su macOS 13.4 o")).encode()
-            info = copy.copy(record)
-            info.filename = new_name + "/" + key
-            dst.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=5)
-    call("ditto", "-x", "-k", output, work)
-    root = work / new_name
-    assert (root / tool).read_bytes() == binary
+            assert record.filename.startswith(name+"/")
+            key=record.filename[len(name)+1:]
+            data=files.pop(key,src.read(record))
+            if key=="STUDIO.txt":
+                data=data.decode().replace("revisione 2","revisione 3").replace(
+                    "Whisper Base e il riconoscimento CREMA non sono inclusi nella versione Mac.",
+                    """Trascrivi voce crea una bozza in italiano o inglese. In Brani scegli la lingua e conferma il primo download di Whisper Base (circa 60 MB). Se c’è una traccia vocale viene usata per prima. Il brano resta sul computer. Correggi il testo e salvalo per riallineare le parole. Controlla il risultato prima del LIVE.
+CREMA riconosce gli accordi localmente. Su un brano strumentale puoi usare le battute senza inserire testo.""").encode()
+            info=copy.copy(record)
+            info.filename=new_name+"/"+key
+            dst.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=5)
+        for key,data in files.items():
+            assert key.startswith(prefix)
+            info=zipfile.ZipInfo(new_name+"/"+key)
+            info.create_system=3
+            info.external_attr=(0o100755 if key.endswith(("vf-lyrics-base","whisper-cli","vf-crema")) else 0o100644)<<16
+            dst.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=5)
+    call("ditto","-x","-k",output,work)
     print("PACKAGE", digest(output), output, flush=True)
-    return root
+    return work / new_name
 
 
 def prepare(root):
@@ -119,8 +119,11 @@ def prepare(root):
     call(tools / "ffmpeg", "-v", "error", "-i", "pipe:0", "-ac", "2", "-ar", "44100", "-b:a", "320k",
          app / media / "other.mp3", input=sample)
     shutil.copyfile(app / media / "other.mp3", app / media / "audio.mp3")
+    voice = app / media / "vocals.mp3"
+    call(tools / "ffmpeg", "-v", "error", "-i", Path(os.environ["SAMPLE"]), "-ac", "2", "-ar", "44100", "-b:a", "320k", voice)
     song = dict(id=sid, title="Synthetic test", artist="Demo", frames=352800, sampleRate=44100,
                 audio=str(media / "audio.mp3"), audioFormat="mp3", tracks=[
+                    dict(id="vocals", label="Vocals", format="mp3", defaultGain=0, file=str(media / "vocals.mp3")),
                     dict(id="other", label="Other", format="mp3", defaultGain=65, file=str(media / "other.mp3"))])
     (app / "data/catalog.json").write_text(json.dumps({"songs": [song]}))
     print("PASS signed programs, launcher syntax and synthetic audio", flush=True)
@@ -157,43 +160,40 @@ def exercise(root):
             subprocess.run(["node", "tools/smoke-mac.cjs", base, root], check=True, timeout=100)
         else:
             print("No Chrome browser installed on this runner")
-        request("model-download-profile", {"id": "studio-strings", "consent": True})
-        for i in range(100):
-            profile = next(p for p in request("state")["studioProfiles"] if p["id"] == "studio-strings")
-            if profile["available"]:
-                break
+        assert state["capabilities"]["lyricsAlign"]
+        chords = request("chords", {"action":"preview","songId":sid,"force":True})
+        labels = [e["label"] for e in chords["events"]]
+        print("PASS CREMA", labels, flush=True)
+        assert chords["status"]=="ready" and "CREMA" in chords["analyzer"] and len(labels)>=3
+        profile_id = "whisper-base-q5"
+        def model():
+            return next(m for m in request("model-status")["localProfiles"] if m["id"]==profile_id)
+        p=model()
+        print("MODEL", p, flush=True)
+        assert p["engineReady"] and not p["installed"]
+        listen = dict(songId=sid,language="en",listen=True,preview=True)
+        assert request("lyrics/retry",listen)["status"]=="missing-model"
+        request("model-download-profile", {"id":profile_id, "consent":True})
+        for i in range(90):
+            p=model()
+            if p["available"]: break
+            if i%15==0: print("WAIT",p,flush=True)
             time.sleep(2)
-        assert profile["available"], profile.get("reason")
-        print("PASS strings model ready", flush=True)
-        route = "track-recalculations"
-        job = request(route, dict(songId=sid, sourceRole="other", targetRole="strings",
-                                  modelId="studio-strings", autoAdd=True))
-        route += "/" + job["id"]
-        seen_progress = False
-        for i in range(210):
-            time.sleep(2)
-            job = request(route)
-            if job.get("blocks") and not seen_progress:
-                print("BLOCKS", job["blocks"])
-                seen_progress = True
-            if job["status"] not in ("queued", "running"):
-                break
-        assert job["status"] == "accepted", (job["status"], job.get("error"))
-        with urllib.request.urlopen(base + "media/" + sid + "/strings", timeout=10) as response:
-            preview = response.read()
-        assert len(preview) > 10000
-        out = root / "preview.mp3"
-        out.write_bytes(preview)
-        def frames(file):
-            return len(call(tools / "ffmpeg", "-v", "error", "-i", file, "-ar", "44100", "-ac", "2", "-f", "s16le", "-")) // 4
-        sizes = frames(track), frames(out)
-        assert abs(sizes[0] - sizes[1]) <= 1152, sizes
-        assert job["addedRoles"] == ["strings"]
-        assert digest(track) == original
-        song = next(s for s in request("state")["library"] if s["id"] == sid)
-        assert {t["id"] for t in song["tracks"]} >= {"strings", "other"}
-        assert next(t for t in song["tracks"] if t["id"] == "strings")["defaultGain"] == 0
-        print("PASS strings extraction, preview and save", sizes, flush=True)
+        assert p["available"],p
+        draft=request("lyrics/retry",listen)
+        print("PREVIEW", draft.get("status"), len(draft.get("text","")), flush=True)
+        assert draft["status"]=="preview" and "country" in draft["text"].lower()
+        assert draft["wordStartsMs"] and draft["lrc"]
+        print("PASS Whisper Base timed draft",len(draft["text"].split()),flush=True)
+        edit = draft["text"].replace("country","country!",1)
+        assert request("chordpro",dict(songId=sid,text=edit))["status"]=="saved"
+        aligned=request("lyrics/align",dict(songId=sid,language="en",profile=profile_id))
+        print("SYNC",aligned,flush=True)
+        assert aligned["status"]=="done" and aligned["coverage"]>=0.8 and aligned["wordStartsMs"]
+        assert request("lyrics/retry",listen)["status"]=="existing"
+        assert not list((app/".runtime/lyrics-sync").glob("*/.speech-*"))
+        assert digest(track)==original
+        print("PASS realignment and preserved original",flush=True)
     finally:
         server.terminate()
         server.wait(timeout=10)
