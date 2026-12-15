@@ -1,7 +1,7 @@
 name: Test macOS update
 on:
   push:
-    branches: [build/macos-parity-rc3-r3]
+    branches: [build/macos-library-rc3-r4]
 permissions:
   actions: read
   contents: read
@@ -22,36 +22,18 @@ jobs:
     timeout-minutes: 20
     env:
       ARCH: ${{ matrix.arch }}
-      SAMPLE: whisper.cpp/samples/jfk.wav
       MACOSX_DEPLOYMENT_TARGET: "13.4"
       PYTHONUNBUFFERED: 1
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Build pinned CPU whisper.cpp
-        env:
-          CPU: ${{ matrix.cpu }}
-        run: |
-          set -euo pipefail
-          test "$(uname -m)" = "$CPU"
-          WH=whisper.cpp
-          git clone --quiet --depth=1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp.git "$WH"
-          test "$(git -C "$WH" rev-parse HEAD)" = "96ec4d9823e9d0211944172da35f9f29134af990"
-          cmake -S "$WH" -B "$WH/build" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_BMI2=OFF -DGGML_BLAS=OFF -DGGML_ACCELERATE=OFF
-          cmake --build "$WH/build" --config Release --target whisper-cli -j 3
-          otool -L "$WH/build/bin/whisper-cli"
-      - name: Set up browser checks
-        run: |
-          if [[ -d "/Applications/Google Chrome.app" ]]; then
-            npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1
-          fi
-      - name: Test release archive with synthetic audio
+      - name: Test track removal and setlist import
         run: python3 tools/test-macos-update.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mac-${{ matrix.arch }}
-          path: VoiceFollowing-1.1.0-RC3-macOS-${{ matrix.arch }}-r3.zip
+          path: VoiceFollowing-1.1.0-RC3-macOS-${{ matrix.arch }}-r4.zip
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
