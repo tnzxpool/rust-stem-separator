@@ -1,0 +1,49 @@
+import hashlib,gzip,platform,shutil,tempfile,subprocess,zipfile
+from pathlib import Path
+import test_studio_voice
+
+def fetch(url,sha,target):
+    subprocess.run(['curl','-fsSL','--max-time','130','--retry','2','-o',target,url],check=True)
+    assert hashlib.sha256(target.read_bytes()).hexdigest()==sha
+
+servers={'x86_64': {'url': 'https://htnzlab.it/prodotti/voicefollowing/mac-43ec936e7ea654304c64b7c641c179ad.gz', 'sha': '43ec936e7ea654304c64b7c641c179add54b4a395d6cf4dde025e0973eb7fbb5', 'gzip': '58f894884badb9ff5fcd449c0ee1785aa078e5c3cf8ddde1289ab1e215e18859'}, 'aarch64': {'url': 'https://htnzlab.it/prodotti/voicefollowing/mac-72e58293df082b639a2101ff1a712a2b.gz', 'sha': '72e58293df082b639a2101ff1a712a2bff0a39a1a1cfae45fcd808936e300be3', 'gzip': '2b19bc8495c153b08a4300729d402d56c7523a70110b8a9a0124a9daa601a3a6'}}
+arch=platform.machine()
+item=servers[{'arm64':'aarch64','x86_64':'x86_64'}[arch]]
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp).resolve()
+    app=root/'Programma'
+    voice=app/'VoiceEngine'
+    for path in ('ui','data','StemBatch','.runtime','sources','exports','VoiceEngine'):
+        (app/path).mkdir(parents=True)
+    (app/'SYNTHETIC-VF-TEST-ONLY').touch()
+    (app/'VF-PORTABLE-EXPERIMENTAL').write_bytes(b'voicefollowing-portable-prototype-v1\n')
+    (app/'data/catalog.json').write_bytes(b'{"songs":[]}')
+    (app/'data/state.json').write_bytes(b'{"setlists":[],"pendingSongs":{}}')
+    fetch(item['url'],item['gzip'],root/'test.gz')
+    data=gzip.decompress((root/'test.gz').read_bytes())
+    assert hashlib.sha256(data).hexdigest()==item['sha']
+    (root/'test.zip').write_bytes(data)
+    with zipfile.ZipFile(root/'test.zip') as z:
+        for name,d in [('vf-voice-stream',voice),('vf-server-rs',app),('it.wav',root),('en.wav',root)]:
+            (d/name).write_bytes(z.read(name))
+    fetch('https://github.com/alphacep/vosk-api/releases/download/v0.3.42/vosk-osx-0.3.42.zip',
+        '65395f196c9d0583d79949142b25560acaf9c295f36284e18433097f3adb0ea1',root/'lib.zip')
+    with zipfile.ZipFile(root/'lib.zip') as z:
+        (voice/'libvosk.dylib').write_bytes(z.read('vosk-osx-0.3.42/libvosk.dylib'))
+    for binary in (app/'vf-server-rs',voice/'vf-voice-stream',voice/'libvosk.dylib'):
+        binary.chmod(0o755)
+        subprocess.run(['lipo',binary,'-verify_arch',arch],check=True)
+        subprocess.run(['codesign','--force','--sign','-',binary],check=True)
+        subprocess.run(['codesign','--verify','--strict',binary],check=True)
+    win='VoiceFollowing-1.1.0-RC3-Windows-x64-r1'
+    fetch('https://github.com/tnzxpool/VoiceFollowing-Releases/releases/download/v1.1.0-rc3-r4/'+win+'.zip',
+        '1f31e4fe09c0c9ad99371f684820072ca0409e50b73f083c659118d744196272',root/'models.zip')
+    with zipfile.ZipFile(root/'models.zip') as z:
+        for name in z.namelist():
+            if name.startswith(win+'/Programma/VoiceEngine/model/') and not name.endswith('/'):
+                assert '..' not in name.split('/')
+                dest=app/name.split('/Programma/')[1]
+                dest.parent.mkdir(parents=True,exist_ok=True)
+                dest.write_bytes(z.read(name))
+    test_studio_voice.main(app,root)
+    print('PASS native',arch)

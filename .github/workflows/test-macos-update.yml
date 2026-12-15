@@ -1,7 +1,7 @@
 name: Test macOS update
 on:
   push:
-    branches: [build/macos-pcm-rc3-r5]
+    branches: [build/macos-microphone-rc3-r6]
 permissions:
   actions: read
   contents: read
@@ -28,5 +28,5 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Test desktop MP3 import and LIVE PCM
-        run: python3 tools/test-macos-pcm.py
+      - name: Test offline lyrics tracking and microphone timing
+        run: python3 tools/test-macos-voice.py
