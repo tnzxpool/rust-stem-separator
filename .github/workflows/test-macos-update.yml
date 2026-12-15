@@ -1,7 +1,7 @@
 name: Test macOS update
 on:
   push:
-    branches: [build/check-macos-rc3-r2]
+    branches: [build/macos-silicon-rc3]
 permissions:
   actions: read
   contents: read
@@ -12,12 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15-intel
-            cpu: x86_64
-            arch: Intel
-            id: '16858662819'
-            checksum: 'e426679cfe27f78d8ba1de31c884f0e2c5cfc7d14e40b2ba0170953560c611fe'
-          - os: macos-15
+          - os: macos-26
             cpu: arm64
             arch: Silicon
             id: '16859925419'
