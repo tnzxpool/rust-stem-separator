@@ -23,7 +23,9 @@ def exercise(app, ffmpeg):
         text=True,
     ) as server:
         try:
-            url = server.stdout.readline().strip().split()[-1]
+            greeting = server.stdout.readline().strip()
+            assert greeting, f'Studio failed to start (exit {server.poll()})'
+            url = greeting.split()[-1]
             assert url.startswith('http://127.0.0.1:')
             headers = {'Origin': url[:-1]}
 
@@ -101,7 +103,7 @@ def main():
     if not ffmpeg:
         raise RuntimeError('ffmpeg required')
     with tempfile.TemporaryDirectory() as tmp:
-        app=Path(tmp)/'Programma'
+        app=Path(tmp).resolve()/'Programma'
         for part in ('data','ui','StemBatch/.tools','sources','exports','.runtime'):
             (app/part).mkdir(parents=True)
         shutil.copy(sys.argv[1],app/'vf-server-rs')
